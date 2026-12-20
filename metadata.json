@@ -1,0 +1,6 @@
+{
+  "name": "GoldenHour AI",
+  "description": "Intelligent emergency response and trauma care optimisation platform minimising Time to Definitive Care (TTDC).",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
