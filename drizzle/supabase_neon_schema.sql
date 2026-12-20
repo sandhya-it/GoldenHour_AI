@@ -1,5 +1,4 @@
--- GoldenHour AI — Standalone PostgreSQL Schema (Supabase / Neon compatible)
--- Paste into Supabase SQL Editor or Neon SQL Editor once before deploying on Vercel.
+
 
 CREATE TABLE IF NOT EXISTS "hospitals" (
   "id" serial PRIMARY KEY NOT NULL,
