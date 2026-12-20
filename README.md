@@ -4,9 +4,6 @@
 
 **Every Second Matters. Every Decision Counts.**
 
-\<p align="center">   \<b>Optimising Time to Definitive Care, Not Merely Ambulance Travel Time.\</b> \</p>
-
----
 
 ## 🌍 Overview
 
