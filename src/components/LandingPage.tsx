@@ -2,12 +2,10 @@ import { useState } from 'react';
 import { ArrowRight, CheckCircle2, Clock, MapPin, ShieldAlert, Siren } from 'lucide-react';
 
 interface LandingPageProps {
-  onSignIn: () => Promise<void>;
-  authBusy: boolean;
-  authError: string | null;
+  onOpenAuth: () => void;
 }
 
-export function LandingPage({ onSignIn, authBusy, authError }: LandingPageProps) {
+export function LandingPage({ onOpenAuth }: LandingPageProps) {
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [unitImgFailed, setUnitImgFailed] = useState(false);
   const [bayImgFailed, setBayImgFailed] = useState(false);
@@ -54,11 +52,10 @@ export function LandingPage({ onSignIn, authBusy, authError }: LandingPageProps)
           <div className="shrink-0">
             <button
               type="button"
-              onClick={onSignIn}
-              disabled={authBusy}
-              className="whitespace-nowrap shrink-0 rounded-md bg-[#DC2626] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#B91C1C] disabled:opacity-60 cursor-pointer"
+              onClick={onOpenAuth}
+              className="whitespace-nowrap shrink-0 rounded-md bg-[#DC2626] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#B91C1C] cursor-pointer"
             >
-              {authBusy ? 'Signing in…' : 'Sign In'}
+              Sign In
             </button>
           </div>
         </div>
@@ -84,11 +81,10 @@ export function LandingPage({ onSignIn, authBusy, authError }: LandingPageProps)
               <div className="mt-8 flex flex-wrap items-center gap-4">
                 <button
                   type="button"
-                  onClick={onSignIn}
-                  disabled={authBusy}
-                  className="inline-flex items-center gap-2 whitespace-nowrap rounded-md bg-[#DC2626] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#B91C1C] disabled:opacity-60 cursor-pointer"
+                  onClick={onOpenAuth}
+                  className="inline-flex items-center gap-2 whitespace-nowrap rounded-md bg-[#DC2626] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#B91C1C] cursor-pointer"
                 >
-                  <span>{authBusy ? 'Connecting account…' : 'Enter Command Centre'}</span>
+                  <span>Enter Command Centre</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
                 <a
@@ -99,15 +95,9 @@ export function LandingPage({ onSignIn, authBusy, authError }: LandingPageProps)
                 </a>
               </div>
 
-              {authError && (
-                <p className="mt-4 text-sm text-red-400" role="alert">
-                  {authError}
-                </p>
-              )}
-
               <p className="mt-6 text-xs text-slate-500">
-                Sign in with Google to access Emergency Control Room, Ambulance Operator, and Hospital
-                Administrator workspaces backed by live PostgreSQL records.
+                Sign in with Email/Password or Google to access Emergency Control Room, Ambulance
+                Operator, and Hospital Administrator workspaces backed by PostgreSQL.
               </p>
             </div>
 
@@ -349,9 +339,8 @@ export function LandingPage({ onSignIn, authBusy, authError }: LandingPageProps)
               </div>
               <button
                 type="button"
-                onClick={onSignIn}
-                disabled={authBusy}
-                className="shrink-0 whitespace-nowrap rounded-md bg-[#DC2626] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#B91C1C] disabled:opacity-60 cursor-pointer"
+                onClick={onOpenAuth}
+                className="shrink-0 whitespace-nowrap rounded-md bg-[#DC2626] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#B91C1C] cursor-pointer"
               >
                 Launch Workspace
               </button>

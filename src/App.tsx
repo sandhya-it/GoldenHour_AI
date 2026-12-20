@@ -15,7 +15,7 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import { auth, logOut, signInWithGoogle } from './lib/firebase.ts';
+import { auth, logOut } from './lib/firebase.ts';
 import {
   api,
   type AccidentWithAssignment,
@@ -29,6 +29,7 @@ import type {
   UserRole,
 } from './shared/types.ts';
 import { LandingPage } from './components/LandingPage.tsx';
+import { AuthModal } from './components/AuthModal.tsx';
 import { CommandOverview } from './components/CommandOverview.tsx';
 import { DetectModule } from './components/DetectModule.tsx';
 import { AssessModule } from './components/AssessModule.tsx';
@@ -67,8 +68,7 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: typeof LayoutDashboard }[] =
 function Workspace() {
   const [fbUser, setFbUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [authBusy, setAuthBusy] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
@@ -149,18 +149,6 @@ function Workspace() {
     };
   }, [fbUser, refreshAll]);
 
-  const handleSignIn = async () => {
-    setAuthBusy(true);
-    setAuthError(null);
-    try {
-      await signInWithGoogle();
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Sign-in was cancelled or failed.');
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
   const handleRoleChange = async (role: UserRole) => {
     try {
       const res = await api.updateRole(role);
@@ -182,7 +170,12 @@ function Workspace() {
   }
 
   if (!fbUser) {
-    return <LandingPage onSignIn={handleSignIn} authBusy={authBusy} authError={authError} />;
+    return (
+      <>
+        <LandingPage onOpenAuth={() => setAuthModalOpen(true)} />
+        <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+      </>
+    );
   }
 
   const currentTitle = NAV_ITEMS.find((n) => n.id === activeTab)?.label ?? 'Command Centre';
