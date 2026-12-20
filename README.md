@@ -232,5 +232,3 @@ npm start
 ## Demo Link:
 
 https://goldenhourai.vercel.app/
-&#x20; \<b>Built with innovation, technology and the vision to save lives.\</b>
-\</p>
