@@ -18,6 +18,7 @@ import { recomputeZoneAnalytics, seedDatabase } from '../db/seed.ts';
 import { assessIncidentSeverity } from '../engine/severity.ts';
 import { haversineKm, optimizeTtdc } from '../engine/ttdc.ts';
 import { requireAuth, requireRole, type AuthRequest } from '../middleware/auth.ts';
+import { hashPassword, signSessionToken, verifyPassword } from '../lib/session.ts';
 import type {
   AmbulanceCapability,
   LifecycleStage,
@@ -260,6 +261,145 @@ async function detectReoptimizationAlerts() {
 // ---------- Public Health Check ----------
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true });
+});
+
+// ---------- Email / Password Auth Routes (PostgreSQL-backed, zero Firebase toggle required) ----------
+const registerSchema = z.object({
+  displayName: z.string().trim().min(2, 'Name must be at least 2 characters').max(80),
+  email: z.string().trim().toLowerCase().email('Enter a valid email address').max(140),
+  password: z.string().min(6, 'Password must be at least 6 characters').max(128),
+  role: z.enum(ALLOWED_ROLES).default('control_room'),
+});
+
+const loginSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Enter a valid email address').max(140),
+  password: z.string().min(1, 'Enter your password').max(128),
+});
+
+function isDbConfigMissing(): boolean {
+  return !process.env['SQL_HOST'] || !process.env['SQL_DB_NAME'] || !process.env['SQL_USER'];
+}
+
+app.post('/api/auth/register', async (req, res) => {
+  try {
+    if (isDbConfigMissing()) {
+      res.status(503).json({
+        error:
+          'Database is not configured on this server yet. Set SQL_HOST, SQL_PORT, SQL_DB_NAME, SQL_USER, SQL_PASSWORD, and SQL_SSL=true in your hosting settings.',
+      });
+      return;
+    }
+
+    const parsed = registerSchema.safeParse(req.body);
+    if (!parsed.success) {
+      const firstErr = Object.values(parsed.error.flatten().fieldErrors).flat()[0];
+      res.status(400).json({ error: firstErr || 'Invalid registration details' });
+      return;
+    }
+
+    const { displayName, email, password, role } = parsed.data;
+    const existing = await db.select().from(users).where(eq(users.email, email)).limit(1);
+    if (existing.length > 0) {
+      res.status(409).json({
+        error: 'An account with this email already exists. Switch to Sign In instead.',
+      });
+      return;
+    }
+
+    const passwordHash = hashPassword(password);
+    const uid = `local-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+    const [created] = await db
+      .insert(users)
+      .values({
+        uid,
+        email,
+        displayName,
+        passwordHash,
+        role,
+      })
+      .returning();
+
+    await seedDatabase({ reset: false });
+    const token = signSessionToken({ id: created.id, uid: created.uid, email: created.email });
+
+    res.status(201).json({
+      token,
+      user: {
+        id: created.id,
+        uid: created.uid,
+        email: created.email,
+        displayName: created.displayName,
+        role: created.role as UserRole,
+        assignedHospitalId: created.assignedHospitalId ?? null,
+        assignedAmbulanceId: created.assignedAmbulanceId ?? null,
+      },
+    });
+  } catch (error) {
+    console.error('Register error:', error);
+    res.status(500).json({ error: 'Unable to create account right now. Please try again.' });
+  }
+});
+
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    if (isDbConfigMissing()) {
+      res.status(503).json({
+        error:
+          'Database is not configured on this server yet. Set SQL_HOST, SQL_PORT, SQL_DB_NAME, SQL_USER, SQL_PASSWORD, and SQL_SSL=true in your hosting settings.',
+      });
+      return;
+    }
+
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      const firstErr = Object.values(parsed.error.flatten().fieldErrors).flat()[0];
+      res.status(400).json({ error: firstErr || 'Enter a valid email and password' });
+      return;
+    }
+
+    const { email, password } = parsed.data;
+    const rows = await db.select().from(users).where(eq(users.email, email)).limit(1);
+    const account = rows[0];
+
+    if (!account) {
+      res.status(401).json({
+        error: 'No account found with this email. Switch to Create Account to sign up.',
+      });
+      return;
+    }
+
+    if (!account.passwordHash) {
+      res.status(401).json({
+        error: 'This email is linked to Google Sign-In. Please click Continue with Google.',
+      });
+      return;
+    }
+
+    if (!verifyPassword(password, account.passwordHash)) {
+      res.status(401).json({ error: 'Incorrect password. Please try again.' });
+      return;
+    }
+
+    await seedDatabase({ reset: false });
+    const token = signSessionToken({ id: account.id, uid: account.uid, email: account.email });
+
+    res.json({
+      token,
+      user: {
+        id: account.id,
+        uid: account.uid,
+        email: account.email,
+        displayName: account.displayName,
+        role: account.role as UserRole,
+        assignedHospitalId: account.assignedHospitalId ?? null,
+        assignedAmbulanceId: account.assignedAmbulanceId ?? null,
+      },
+    });
+  } catch (error) {
+    console.error('Login error:', error);
+    res.status(500).json({ error: 'Unable to sign in right now. Please try again.' });
+  }
 });
 
 // ---------- Auth & Role Routes ----------

@@ -2,33 +2,32 @@ import { useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
 import {
   formatFirebaseAuthError,
-  registerWithEmail,
-  sendPasswordReset,
-  signInWithEmail,
+  setSessionToken,
   signInWithGoogle,
 } from '../lib/firebase.ts';
+import type { UserProfile, UserRole } from '../shared/types.ts';
 
 interface AuthModalProps {
   open: boolean;
   onClose: () => void;
+  onAuthenticated: (user: UserProfile) => void;
 }
 
-type AuthMode = 'signin' | 'signup' | 'reset';
+type AuthMode = 'signin' | 'signup';
 
-export function AuthModal({ open, onClose }: AuthModalProps) {
+export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
   const [mode, setMode] = useState<AuthMode>('signin');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [role, setRole] = useState<UserRole>('control_room');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
 
   if (!open) return null;
 
   const resetMessages = () => {
     setError(null);
-    setInfo(null);
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -41,23 +40,33 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
 
     setBusy(true);
     try {
-      if (mode === 'signin') {
-        await signInWithEmail(email, password);
-        onClose();
-      } else if (mode === 'signup') {
-        if (password.length < 6) {
-          setError('Password must be at least 6 characters long.');
-          setBusy(false);
-          return;
-        }
-        await registerWithEmail(email, password, displayName);
-        onClose();
-      } else {
-        await sendPasswordReset(email);
-        setInfo('Password reset link sent. Check your inbox (and spam folder).');
+      const endpoint = mode === 'signin' ? '/api/auth/login' : '/api/auth/register';
+      const body =
+        mode === 'signin'
+          ? { email: email.trim(), password }
+          : { displayName: displayName.trim(), email: email.trim(), password, role };
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        token?: string;
+        user?: UserProfile;
+        error?: string;
+      };
+
+      if (!res.ok || !data.token || !data.user) {
+        setError(data.error || 'Unable to sign in. Please check your details and try again.');
+        return;
       }
-    } catch (err) {
-      setError(formatFirebaseAuthError(err));
+
+      setSessionToken(data.token);
+      onAuthenticated(data.user);
+      onClose();
+    } catch {
+      setError('Could not reach the server. Check your connection and try again.');
     } finally {
       setBusy(false);
     }
@@ -88,11 +97,7 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
           <div>
             <p className="text-xs font-medium text-[#14B8A6]">GoldenHour AI Access</p>
             <h2 id="auth-modal-title" className="mt-1 text-xl font-semibold text-white">
-              {mode === 'signin'
-                ? 'Sign in to Command Centre'
-                : mode === 'signup'
-                  ? 'Create Operator Account'
-                  : 'Reset Password'}
+              {mode === 'signin' ? 'Sign in to Command Centre' : 'Create Operator Account'}
             </h2>
           </div>
           <button
@@ -106,49 +111,62 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
         </div>
 
         {/* Mode Tabs */}
-        {mode !== 'reset' && (
-          <div className="mt-5 grid grid-cols-2 gap-1 rounded-lg border border-slate-800 bg-[#0B111B] p-1">
-            <button
-              type="button"
-              onClick={() => {
-                resetMessages();
-                setMode('signin');
-              }}
-              className={`rounded-md py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                mode === 'signin' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                resetMessages();
-                setMode('signup');
-              }}
-              className={`rounded-md py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                mode === 'signup' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              Create Account
-            </button>
-          </div>
-        )}
+        <div className="mt-5 grid grid-cols-2 gap-1 rounded-lg border border-slate-800 bg-[#0B111B] p-1">
+          <button
+            type="button"
+            onClick={() => {
+              resetMessages();
+              setMode('signin');
+            }}
+            className={`rounded-md py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              mode === 'signin' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              resetMessages();
+              setMode('signup');
+            }}
+            className={`rounded-md py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              mode === 'signup' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Create Account
+          </button>
+        </div>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           {mode === 'signup' && (
-            <div>
-              <label className="mb-1 block text-xs text-slate-400">Full Name</label>
-              <input
-                type="text"
-                required
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="e.g., Dr. Priya Sundaram"
-                autoComplete="name"
-                className="w-full rounded-md border border-slate-700 bg-[#0B111B] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-[#14B8A6] focus:outline-none"
-              />
-            </div>
+            <>
+              <div>
+                <label className="mb-1 block text-xs text-slate-400">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="e.g., Dr. Priya Sundaram"
+                  autoComplete="name"
+                  className="w-full rounded-md border border-slate-700 bg-[#0B111B] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-[#14B8A6] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-slate-400">Initial Role</label>
+                <select
+                  value={role}
+                  onChange={(e) => setRole(e.target.value as UserRole)}
+                  className="w-full rounded-md border border-slate-700 bg-[#0B111B] px-3 py-2 text-sm text-white focus:border-[#14B8A6] focus:outline-none"
+                >
+                  <option value="control_room">Emergency Control Room</option>
+                  <option value="ambulance">Ambulance Operator</option>
+                  <option value="hospital">Hospital Administrator</option>
+                </select>
+              </div>
+            </>
           )}
 
           <div>
@@ -164,35 +182,19 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
             />
           </div>
 
-          {mode !== 'reset' && (
-            <div>
-              <div className="mb-1 flex items-center justify-between">
-                <label className="text-xs text-slate-400">Password</label>
-                {mode === 'signin' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      resetMessages();
-                      setMode('reset');
-                    }}
-                    className="text-[11px] font-medium text-[#14B8A6] hover:text-teal-300 cursor-pointer"
-                  >
-                    Forgot password?
-                  </button>
-                )}
-              </div>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimum 6 characters"
-                autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-                className="w-full rounded-md border border-slate-700 bg-[#0B111B] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-[#14B8A6] focus:outline-none"
-              />
-            </div>
-          )}
+          <div>
+            <label className="mb-1 block text-xs text-slate-400">Password</label>
+            <input
+              type="password"
+              required
+              minLength={mode === 'signup' ? 6 : 1}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder={mode === 'signup' ? 'Minimum 6 characters' : 'Enter password'}
+              autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+              className="w-full rounded-md border border-slate-700 bg-[#0B111B] px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-[#14B8A6] focus:outline-none"
+            />
+          </div>
 
           {error && (
             <div
@@ -203,56 +205,29 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
             </div>
           )}
 
-          {info && (
-            <div className="rounded-md border border-[#14B8A6]/40 bg-[#14B8A6]/10 px-3 py-2.5 text-xs leading-relaxed text-teal-200">
-              {info}
-            </div>
-          )}
-
           <button
             type="submit"
             disabled={busy}
             className="w-full rounded-md bg-[#DC2626] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#B91C1C] disabled:opacity-60 cursor-pointer"
           >
-            {busy
-              ? 'Please wait…'
-              : mode === 'signin'
-                ? 'Sign In with Email'
-                : mode === 'signup'
-                  ? 'Create Account'
-                  : 'Send Reset Link'}
+            {busy ? 'Please wait…' : mode === 'signin' ? 'Sign In' : 'Create Account'}
           </button>
         </form>
 
-        {mode === 'reset' ? (
-          <button
-            type="button"
-            onClick={() => {
-              resetMessages();
-              setMode('signin');
-            }}
-            className="mt-4 w-full text-center text-xs text-slate-400 hover:text-white cursor-pointer"
-          >
-            Back to Sign In
-          </button>
-        ) : (
-          <>
-            <div className="my-4 flex items-center gap-3 text-[11px] text-slate-500">
-              <div className="h-px flex-1 bg-slate-800" />
-              <span>or continue with</span>
-              <div className="h-px flex-1 bg-slate-800" />
-            </div>
+        <div className="my-4 flex items-center gap-3 text-[11px] text-slate-500">
+          <div className="h-px flex-1 bg-slate-800" />
+          <span>or continue with</span>
+          <div className="h-px flex-1 bg-slate-800" />
+        </div>
 
-            <button
-              type="button"
-              disabled={busy}
-              onClick={handleGoogle}
-              className="w-full rounded-md border border-slate-700 bg-[#0B111B] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:border-slate-500 disabled:opacity-60 cursor-pointer"
-            >
-              Continue with Google
-            </button>
-          </>
-        )}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={handleGoogle}
+          className="w-full rounded-md border border-slate-700 bg-[#0B111B] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:border-slate-500 disabled:opacity-60 cursor-pointer"
+        >
+          Continue with Google
+        </button>
 
         <p className="mt-4 text-center text-[11px] text-slate-500">
           Switch between Control Room, Ambulance, and Hospital roles anytime after signing in.

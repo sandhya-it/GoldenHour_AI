@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS "users" (
   "uid" text NOT NULL UNIQUE,
   "email" text NOT NULL,
   "display_name" text NOT NULL,
+  "password_hash" text,
   "role" text DEFAULT 'control_room' NOT NULL,
   "assigned_hospital_id" integer REFERENCES "hospitals"("id") ON DELETE SET NULL,
   "assigned_ambulance_id" integer REFERENCES "ambulances"("id") ON DELETE SET NULL,

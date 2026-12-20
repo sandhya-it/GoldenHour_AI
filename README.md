@@ -12,7 +12,7 @@ GoldenHour AI is a full-stack emergency response and trauma care optimisation pl
 
 - **Frontend**: React 19, TypeScript, Tailwind CSS v4, Lucide React, Recharts, Leaflet + OpenStreetMap
 - **Backend**: Express REST API (`server.ts`) with Zod input validation, transactional database updates, and server-side role enforcement
-- **Authentication**: Firebase Authentication (Google Sign-In) with cryptographic server-side ID token verification (`firebase-admin`)
+- **Authentication**: Direct PostgreSQL-backed Email/Password authentication (`scrypt` salted password hashing + HMAC-SHA256 stateless Bearer tokens held in memory), plus optional Firebase Google Sign-In (`firebase-admin` verification)
 - **Database**: PostgreSQL via Drizzle ORM (`src/db/schema.ts`), connected with structured `SQL_*` environment parameters
 
 ## Database Tables
@@ -53,15 +53,15 @@ Copy `.env.example` and configure:
 - **AI Studio Cloud SQL (injected automatically):** `SQL_HOST` (Unix socket), `SQL_DB_NAME`, `SQL_USER`, `SQL_PASSWORD`
 - **External PostgreSQL (Supabase / Neon on Vercel):** `SQL_HOST`, `SQL_PORT` (`5432` or `6543`), `SQL_DB_NAME`, `SQL_USER`, `SQL_PASSWORD`, and `SQL_SSL=true`
 - **Schema push CLI only:** `SQL_ADMIN_USER`, `SQL_ADMIN_PASSWORD`
+- **Recommended on Vercel (auth sessions):** `SESSION_SECRET` (random 32+ character string so Email/Password session tokens persist across serverless cold starts)
 - **Optional:** `APP_URL`, `GEMINI_API_KEY`
 
 ## Deploying to Vercel with Supabase or Neon
 
 1. **Create a PostgreSQL database** on [Supabase](https://supabase.com) or [Neon](https://neon.tech).
 2. **Create all 10 tables:** Open the provider's SQL Editor and run the contents of `drizzle/supabase_neon_schema.sql` once. (Data seeds automatically on your first sign-in.)
-3. **Configure Firebase Authentication** for project `athletic-veld-gdckx` (or replace `firebase-applet-config.json` with your own Firebase web config):
-   - **Authentication → Sign-in method:** Enable **Email/Password** (and **Google** if desired).
-   - **Authentication → Settings → Authorized domains:** Add your Vercel domain (e.g. `your-app.vercel.app`).
+3. **Email/Password Sign-In works immediately** via PostgreSQL — no Firebase Email/Password toggle is needed.
+   - *(Optional)* Only if you also want **Google Sign-In** on your Vercel domain, add your Vercel domain under **Authentication → Settings → Authorized domains** in Firebase Console for project `athletic-veld-gdckx` (or replace `firebase-applet-config.json`).
 4. **Deploy to Vercel:** Push to GitHub and import into Vercel. `vercel.json` routes `/api/*` to the serverless function at `api/index.ts` and serves the built React app from `dist/`.
 5. **Add Environment Variables in Vercel Project Settings:**
    - `SQL_HOST` (pooler host, e.g. `aws-0-...pooler.supabase.com` or `ep-...neon.tech`)
@@ -70,6 +70,7 @@ Copy `.env.example` and configure:
    - `SQL_USER` (e.g. `postgres.<project-ref>` or Neon role)
    - `SQL_PASSWORD`
    - `SQL_SSL` = `true`
+   - `SESSION_SECRET` (long random secret for signing Email/Password session tokens)
 
 ## Scripts
 

@@ -15,7 +15,7 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import { auth, logOut } from './lib/firebase.ts';
+import { auth, getSessionToken, logOut } from './lib/firebase.ts';
 import {
   api,
   type AccidentWithAssignment,
@@ -67,6 +67,7 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: typeof LayoutDashboard }[] =
 
 function Workspace() {
   const [fbUser, setFbUser] = useState<User | null>(null);
+  const [sessionUser, setSessionUser] = useState<UserProfile | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
@@ -93,8 +94,10 @@ function Workspace() {
     return () => unsub();
   }, []);
 
+  const isSignedIn = Boolean(sessionUser || fbUser);
+
   const refreshAll = useCallback(async () => {
-    if (!auth.currentUser) return;
+    if (!getSessionToken() && !auth.currentUser) return;
     setDataError(null);
     try {
       const [sumRes, accRes, ambRes, hospRes, paRes] = await Promise.all([
@@ -116,7 +119,7 @@ function Workspace() {
   }, []);
 
   useEffect(() => {
-    if (!fbUser) {
+    if (!isSignedIn) {
       setProfile(null);
       setSummary(null);
       return;
@@ -147,7 +150,14 @@ function Workspace() {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [fbUser, refreshAll]);
+  }, [isSignedIn, refreshAll]);
+
+  const handleSignOut = async () => {
+    setSessionUser(null);
+    setProfile(null);
+    setSummary(null);
+    await logOut();
+  };
 
   const handleRoleChange = async (role: UserRole) => {
     try {
@@ -169,11 +179,18 @@ function Workspace() {
     );
   }
 
-  if (!fbUser) {
+  if (!isSignedIn) {
     return (
       <>
         <LandingPage onOpenAuth={() => setAuthModalOpen(true)} />
-        <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+        <AuthModal
+          open={authModalOpen}
+          onClose={() => setAuthModalOpen(false)}
+          onAuthenticated={(user) => {
+            setSessionUser(user);
+            setProfile(user);
+          }}
+        />
       </>
     );
   }
@@ -228,13 +245,15 @@ function Workspace() {
           <div className="flex items-center justify-between gap-2 pt-1">
             <div className="min-w-0">
               <p className="truncate font-medium text-slate-200">
-                {profile?.displayName ?? fbUser.displayName ?? 'Operator'}
+                {profile?.displayName ?? sessionUser?.displayName ?? fbUser?.displayName ?? 'Operator'}
               </p>
-              <p className="truncate text-[11px] text-slate-500">{fbUser.email}</p>
+              <p className="truncate text-[11px] text-slate-500">
+                {profile?.email ?? sessionUser?.email ?? fbUser?.email}
+              </p>
             </div>
             <button
               type="button"
-              onClick={() => void logOut()}
+              onClick={() => void handleSignOut()}
               aria-label="Sign out"
               className="shrink-0 rounded-md p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
             >
@@ -283,7 +302,7 @@ function Workspace() {
             </nav>
             <button
               type="button"
-              onClick={() => void logOut()}
+              onClick={() => void handleSignOut()}
               className="mt-4 flex items-center gap-2 rounded-md border border-slate-700 px-3 py-2 text-xs text-slate-200"
             >
               <LogOut className="h-3.5 w-3.5" />

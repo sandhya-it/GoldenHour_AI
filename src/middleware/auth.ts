@@ -4,6 +4,7 @@ import type { DecodedIdToken } from 'firebase-admin/auth';
 import { db } from '../db/index.ts';
 import { users } from '../db/schema.ts';
 import { adminAuth } from '../lib/firebase-admin.ts';
+import { isSessionTokenFormat, verifySessionToken } from '../lib/session.ts';
 import type { UserProfile, UserRole } from '../shared/types.ts';
 
 export interface AuthRequest extends Request {
@@ -11,9 +12,21 @@ export interface AuthRequest extends Request {
   userProfile?: UserProfile;
 }
 
+function toUserProfile(u: typeof users.$inferSelect): UserProfile {
+  return {
+    id: u.id,
+    uid: u.uid,
+    email: u.email,
+    displayName: u.displayName,
+    role: (u.role as UserRole) || 'control_room',
+    assignedHospitalId: u.assignedHospitalId ?? null,
+    assignedAmbulanceId: u.assignedAmbulanceId ?? null,
+  };
+}
+
 export async function upsertUserFromToken(decoded: DecodedIdToken): Promise<UserProfile> {
   try {
-    const email = decoded.email ?? 'operator@goldenhour.local';
+    const email = (decoded.email ?? 'operator@goldenhour.local').toLowerCase();
     const displayName =
       decoded.name ||
       email
@@ -39,16 +52,7 @@ export async function upsertUserFromToken(decoded: DecodedIdToken): Promise<User
       })
       .returning();
 
-    const u = rows[0];
-    return {
-      id: u.id,
-      uid: u.uid,
-      email: u.email,
-      displayName: u.displayName,
-      role: (u.role as UserRole) || 'control_room',
-      assignedHospitalId: u.assignedHospitalId ?? null,
-      assignedAmbulanceId: u.assignedAmbulanceId ?? null,
-    };
+    return toUserProfile(rows[0]);
   } catch (error) {
     console.error('Database user upsert failed:', error);
     throw new Error('Failed to verify user account. Please try again.', { cause: error });
@@ -72,6 +76,30 @@ export const requireAuth = async (
     return;
   }
 
+  // Path 1: Server-signed Email/Password session token
+  if (isSessionTokenFormat(token)) {
+    const payload = verifySessionToken(token);
+    if (!payload) {
+      res.status(401).json({ error: 'Unauthorized: Invalid or expired session' });
+      return;
+    }
+    try {
+      const rows = await db.select().from(users).where(eq(users.id, payload.sub)).limit(1);
+      if (rows.length === 0 || rows[0].uid !== payload.uid) {
+        res.status(401).json({ error: 'Unauthorized: Account not found' });
+        return;
+      }
+      req.userProfile = toUserProfile(rows[0]);
+      next();
+      return;
+    } catch (error) {
+      console.error('Session user lookup failed:', error);
+      res.status(500).json({ error: 'Database error while verifying session' });
+      return;
+    }
+  }
+
+  // Path 2: Firebase Google ID token
   try {
     const decoded = await adminAuth.verifyIdToken(token);
     req.firebaseUser = decoded;
