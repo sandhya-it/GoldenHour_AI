@@ -1,13 +1,26 @@
 import crypto from 'crypto';
 
-// Runtime signing key: reads process.env.SESSION_SECRET if configured,
-// otherwise generates a cryptographically strong ephemeral key in memory.
+// Runtime signing key: prefers process.env.SESSION_SECRET, otherwise derives a stable
+// server-side key from the private DB environment variables so serverless cold starts
+// do not invalidate active sessions. Falls back to an ephemeral key only when unconfigured.
 const EPHEMERAL_SECRET = crypto.randomBytes(32);
 
 function getSigningSecret(): Buffer {
   const configured = process.env['SESSION_SECRET'];
   if (configured && configured.length >= 16) {
     return Buffer.from(configured, 'utf8');
+  }
+  const dbMaterial = [
+    process.env['SQL_HOST'] ?? '',
+    process.env['SQL_DB_NAME'] ?? '',
+    process.env['SQL_USER'] ?? '',
+    process.env['SQL_PASSWORD'] ?? '',
+  ].join('|');
+  if (process.env['SQL_PASSWORD'] || process.env['SQL_HOST']) {
+    return crypto
+      .createHash('sha256')
+      .update(`goldenhour-session-key-v1:${dbMaterial}`)
+      .digest();
   }
   return EPHEMERAL_SECRET;
 }

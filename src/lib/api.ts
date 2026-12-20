@@ -1,4 +1,4 @@
-import { authFetch } from './firebase.ts';
+import { authFetch } from './auth-client.ts';
 import type {
   AccidentRecord,
   AmbulanceRecord,

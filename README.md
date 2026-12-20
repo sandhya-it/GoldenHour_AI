@@ -12,7 +12,7 @@ GoldenHour AI is a full-stack emergency response and trauma care optimisation pl
 
 - **Frontend**: React 19, TypeScript, Tailwind CSS v4, Lucide React, Recharts, Leaflet + OpenStreetMap
 - **Backend**: Express REST API (`server.ts`) with Zod input validation, transactional database updates, and server-side role enforcement
-- **Authentication**: Direct PostgreSQL-backed Email/Password authentication (`scrypt` salted password hashing + HMAC-SHA256 stateless Bearer tokens held in memory), plus optional Firebase Google Sign-In (`firebase-admin` verification)
+- **Authentication**: Pure PostgreSQL-backed Email/Password authentication (`scrypt` salted password hashing + HMAC-SHA256 stateless Bearer tokens held in memory) — zero Firebase dependency
 - **Database**: PostgreSQL via Drizzle ORM (`src/db/schema.ts`), connected with structured `SQL_*` environment parameters
 
 ## Database Tables
@@ -60,8 +60,7 @@ Copy `.env.example` and configure:
 
 1. **Create a PostgreSQL database** on [Supabase](https://supabase.com) or [Neon](https://neon.tech).
 2. **Create all 10 tables:** Open the provider's SQL Editor and run the contents of `drizzle/supabase_neon_schema.sql` once. (Data seeds automatically on your first sign-in.)
-3. **Email/Password Sign-In works immediately** via PostgreSQL — no Firebase Email/Password toggle is needed.
-   - *(Optional)* Only if you also want **Google Sign-In** on your Vercel domain, add your Vercel domain under **Authentication → Settings → Authorized domains** in Firebase Console for project `athletic-veld-gdckx` (or replace `firebase-applet-config.json`).
+3. **Email/Password Sign-In works immediately** via PostgreSQL with zero third-party auth setup or Firebase required.
 4. **Deploy to Vercel:** Push to GitHub and import into Vercel. `vercel.json` routes `/api/*` to the serverless function at `api/index.ts` and serves the built React app from `dist/`.
 5. **Add Environment Variables in Vercel Project Settings:**
    - `SQL_HOST` (pooler host, e.g. `aws-0-...pooler.supabase.com` or `ep-...neon.tech`)

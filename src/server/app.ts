@@ -280,6 +280,21 @@ function isDbConfigMissing(): boolean {
   return !process.env['SQL_HOST'] || !process.env['SQL_DB_NAME'] || !process.env['SQL_USER'];
 }
 
+function formatAuthDbError(error: unknown): string {
+  const errObj = error as { code?: string; cause?: { code?: string } } | null;
+  const code = errObj?.code ?? errObj?.cause?.code ?? '';
+  if (code === '42P01') {
+    return 'Database tables are missing. Run drizzle/supabase_neon_schema.sql in your PostgreSQL SQL Editor and try again.';
+  }
+  if (code === '28P01') {
+    return 'Database password or username was rejected. Check SQL_USER and SQL_PASSWORD in your hosting settings.';
+  }
+  if (code === 'ENOTFOUND' || code === 'ECONNREFUSED' || code === 'ETIMEDOUT') {
+    return 'Could not connect to PostgreSQL. Check SQL_HOST, SQL_PORT, and SQL_SSL=true in your hosting settings.';
+  }
+  return 'Unable to complete authentication right now. Please try again.';
+}
+
 app.post('/api/auth/register', async (req, res) => {
   try {
     if (isDbConfigMissing()) {
@@ -337,7 +352,7 @@ app.post('/api/auth/register', async (req, res) => {
     });
   } catch (error) {
     console.error('Register error:', error);
-    res.status(500).json({ error: 'Unable to create account right now. Please try again.' });
+    res.status(500).json({ error: formatAuthDbError(error) });
   }
 });
 
@@ -371,7 +386,7 @@ app.post('/api/auth/login', async (req, res) => {
 
     if (!account.passwordHash) {
       res.status(401).json({
-        error: 'This email is linked to Google Sign-In. Please click Continue with Google.',
+        error: 'This account does not have a password set. Please create a new account with a different email.',
       });
       return;
     }
@@ -398,7 +413,7 @@ app.post('/api/auth/login', async (req, res) => {
     });
   } catch (error) {
     console.error('Login error:', error);
-    res.status(500).json({ error: 'Unable to sign in right now. Please try again.' });
+    res.status(500).json({ error: formatAuthDbError(error) });
   }
 });
 

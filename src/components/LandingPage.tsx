@@ -96,7 +96,7 @@ export function LandingPage({ onOpenAuth }: LandingPageProps) {
               </div>
 
               <p className="mt-6 text-xs text-slate-500">
-                Sign in with Email/Password or Google to access Emergency Control Room, Ambulance
+                Sign in with your email and password to access Emergency Control Room, Ambulance
                 Operator, and Hospital Administrator workspaces backed by PostgreSQL.
               </p>
             </div>

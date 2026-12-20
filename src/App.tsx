@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   Activity,
   BarChart3,
@@ -15,7 +14,7 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import { auth, getSessionToken, logOut } from './lib/firebase.ts';
+import { clearSessionToken, getSessionToken } from './lib/auth-client.ts';
 import {
   api,
   type AccidentWithAssignment,
@@ -66,9 +65,7 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: typeof LayoutDashboard }[] =
 ];
 
 function Workspace() {
-  const [fbUser, setFbUser] = useState<User | null>(null);
   const [sessionUser, setSessionUser] = useState<UserProfile | null>(null);
-  const [authReady, setAuthReady] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -86,18 +83,10 @@ function Workspace() {
   const [selectedAccidentId, setSelectedAccidentId] = useState<number | null>(null);
   const [drawerAccidentId, setDrawerAccidentId] = useState<number | null>(null);
 
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (user) => {
-      setFbUser(user);
-      setAuthReady(true);
-    });
-    return () => unsub();
-  }, []);
-
-  const isSignedIn = Boolean(sessionUser || fbUser);
+  const isSignedIn = Boolean(sessionUser);
 
   const refreshAll = useCallback(async () => {
-    if (!getSessionToken() && !auth.currentUser) return;
+    if (!getSessionToken()) return;
     setDataError(null);
     try {
       const [sumRes, accRes, ambRes, hospRes, paRes] = await Promise.all([
@@ -152,11 +141,11 @@ function Workspace() {
     };
   }, [isSignedIn, refreshAll]);
 
-  const handleSignOut = async () => {
+  const handleSignOut = () => {
+    clearSessionToken();
     setSessionUser(null);
     setProfile(null);
     setSummary(null);
-    await logOut();
   };
 
   const handleRoleChange = async (role: UserRole) => {
@@ -170,14 +159,6 @@ function Workspace() {
       setDataError(err instanceof Error ? err.message : 'Role switch failed');
     }
   };
-
-  if (!authReady) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0B111B] text-sm text-slate-400">
-        Initialising GoldenHour AI…
-      </div>
-    );
-  }
 
   if (!isSignedIn) {
     return (
@@ -245,10 +226,10 @@ function Workspace() {
           <div className="flex items-center justify-between gap-2 pt-1">
             <div className="min-w-0">
               <p className="truncate font-medium text-slate-200">
-                {profile?.displayName ?? sessionUser?.displayName ?? fbUser?.displayName ?? 'Operator'}
+                {profile?.displayName ?? sessionUser?.displayName ?? 'Operator'}
               </p>
               <p className="truncate text-[11px] text-slate-500">
-                {profile?.email ?? sessionUser?.email ?? fbUser?.email}
+                {profile?.email ?? sessionUser?.email}
               </p>
             </div>
             <button

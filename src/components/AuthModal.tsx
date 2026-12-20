@@ -1,10 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
-import {
-  formatFirebaseAuthError,
-  setSessionToken,
-  signInWithGoogle,
-} from '../lib/firebase.ts';
+import { setSessionToken } from '../lib/auth-client.ts';
 import type { UserProfile, UserRole } from '../shared/types.ts';
 
 interface AuthModalProps {
@@ -67,19 +63,6 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
       onClose();
     } catch {
       setError('Could not reach the server. Check your connection and try again.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleGoogle = async () => {
-    resetMessages();
-    setBusy(true);
-    try {
-      await signInWithGoogle();
-      onClose();
-    } catch (err) {
-      setError(formatFirebaseAuthError(err));
     } finally {
       setBusy(false);
     }
@@ -213,21 +196,6 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
             {busy ? 'Please wait…' : mode === 'signin' ? 'Sign In' : 'Create Account'}
           </button>
         </form>
-
-        <div className="my-4 flex items-center gap-3 text-[11px] text-slate-500">
-          <div className="h-px flex-1 bg-slate-800" />
-          <span>or continue with</span>
-          <div className="h-px flex-1 bg-slate-800" />
-        </div>
-
-        <button
-          type="button"
-          disabled={busy}
-          onClick={handleGoogle}
-          className="w-full rounded-md border border-slate-700 bg-[#0B111B] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:border-slate-500 disabled:opacity-60 cursor-pointer"
-        >
-          Continue with Google
-        </button>
 
         <p className="mt-4 text-center text-[11px] text-slate-500">
           Switch between Control Room, Ambulance, and Hospital roles anytime after signing in.
