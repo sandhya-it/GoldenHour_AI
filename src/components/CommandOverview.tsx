@@ -106,7 +106,7 @@ export function CommandOverview({
         <div className="rounded-xl border border-slate-800 bg-[#111926] p-5 lg:col-span-7">
           <div className="mb-4 flex items-center justify-between gap-4">
             <h3 className="text-sm font-semibold text-white">Accident Severity Distribution</h3>
-            <span className="text-xs text-slate-400">Live PostgreSQL counts</span>
+            <span className="text-xs text-slate-400">Live calculated metrics</span>
           </div>
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">

@@ -15,7 +15,7 @@ interface DemoModeModuleProps {
 
 const STEPS = [
   'Trigger a simulated CCTV / IoT accident event',
-  'Detect and register the incident in PostgreSQL',
+  'Detect and register the incident',
   'Assess patient severity with rule-based scoring',
   'Run the TTDC optimisation engine',
   'Confirm optimal ambulance and hospital pair',
@@ -120,8 +120,8 @@ export function DemoModeModule({
             Hackathon Live Demonstration Mode (Chennai Dataset)
           </h2>
           <p className="mt-1 text-xs text-slate-400">
-            Execute the full 8-step GoldenHour AI emergency lifecycle end-to-end against live
-            PostgreSQL tables with zero external sensors required.
+            Execute the full 8-step GoldenHour AI emergency lifecycle end-to-end with zero external
+            database or sensors required.
           </p>
         </div>
 

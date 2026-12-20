@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
-import { setSessionToken } from '../lib/auth-client.ts';
+import { loginLocalUser, registerLocalUser } from '../lib/local-store.ts';
 import type { UserProfile, UserRole } from '../shared/types.ts';
 
 interface AuthModalProps {
@@ -12,7 +12,7 @@ interface AuthModalProps {
 type AuthMode = 'signin' | 'signup';
 
 export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
-  const [mode, setMode] = useState<AuthMode>('signin');
+  const [mode, setMode] = useState<AuthMode>('signup');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -29,40 +29,20 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     resetMessages();
-    if (!email.trim()) {
-      setError('Enter your email address.');
-      return;
-    }
-
     setBusy(true);
     try {
-      const endpoint = mode === 'signin' ? '/api/auth/login' : '/api/auth/register';
-      const body =
+      const user =
         mode === 'signin'
-          ? { email: email.trim(), password }
-          : { displayName: displayName.trim(), email: email.trim(), password, role };
-
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        token?: string;
-        user?: UserProfile;
-        error?: string;
-      };
-
-      if (!res.ok || !data.token || !data.user) {
-        setError(data.error || 'Unable to sign in. Please check your details and try again.');
-        return;
-      }
-
-      setSessionToken(data.token);
-      onAuthenticated(data.user);
+          ? await loginLocalUser({ email, password })
+          : await registerLocalUser({ displayName, email, password, role });
+      onAuthenticated(user);
       onClose();
-    } catch {
-      setError('Could not reach the server. Check your connection and try again.');
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to sign in. Please check your details and try again.',
+      );
     } finally {
       setBusy(false);
     }
@@ -198,7 +178,7 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
         </form>
 
         <p className="mt-4 text-center text-[11px] text-slate-500">
-          Switch between Control Room, Ambulance, and Hospital roles anytime after signing in.
+          Saved locally in this browser — no external database or setup required. Switch roles anytime inside.
         </p>
       </div>
     </div>

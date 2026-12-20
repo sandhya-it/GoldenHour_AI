@@ -14,7 +14,7 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import { clearSessionToken, getSessionToken } from './lib/auth-client.ts';
+import { clearActiveSession, getActiveSessionUser } from './lib/local-store.ts';
 import {
   api,
   type AccidentWithAssignment,
@@ -65,7 +65,7 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: typeof LayoutDashboard }[] =
 ];
 
 function Workspace() {
-  const [sessionUser, setSessionUser] = useState<UserProfile | null>(null);
+  const [sessionUser, setSessionUser] = useState<UserProfile | null>(() => getActiveSessionUser());
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -86,7 +86,7 @@ function Workspace() {
   const isSignedIn = Boolean(sessionUser);
 
   const refreshAll = useCallback(async () => {
-    if (!getSessionToken()) return;
+    if (!getActiveSessionUser()) return;
     setDataError(null);
     try {
       const [sumRes, accRes, ambRes, hospRes, paRes] = await Promise.all([
@@ -142,7 +142,7 @@ function Workspace() {
   }, [isSignedIn, refreshAll]);
 
   const handleSignOut = () => {
-    clearSessionToken();
+    clearActiveSession();
     setSessionUser(null);
     setProfile(null);
     setSummary(null);

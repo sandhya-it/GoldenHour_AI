@@ -73,7 +73,7 @@ export function FleetModule({
           <h2 className="text-base font-semibold text-white">Active Ambulance Dispatches</h2>
           <p className="text-xs text-slate-400">
             Active role: <strong className="text-slate-200">{role.replace(/_/g, ' ')}</strong>. Advance
-            response milestones directly into PostgreSQL.
+            response milestones live in this workspace.
           </p>
         </div>
 

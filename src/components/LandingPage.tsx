@@ -96,8 +96,8 @@ export function LandingPage({ onOpenAuth }: LandingPageProps) {
               </div>
 
               <p className="mt-6 text-xs text-slate-500">
-                Sign in with your email and password to access Emergency Control Room, Ambulance
-                Operator, and Hospital Administrator workspaces backed by PostgreSQL.
+                Sign in or create an account in seconds to access Emergency Control Room, Ambulance
+                Operator, and Hospital Administrator workspaces — zero setup required.
               </p>
             </div>
 
@@ -334,7 +334,7 @@ export function LandingPage({ onOpenAuth }: LandingPageProps) {
                   <span>Chennai Metropolitan Demonstration Dataset (Simulated)</span>
                 </p>
                 <h3 className="mt-2 text-xl font-semibold text-white">
-                  6 hospitals · 9 ambulances · 12 corridor incidents pre-loaded in PostgreSQL
+                  6 hospitals · 9 ambulances · 12 corridor incidents ready out of the box
                 </h3>
               </div>
               <button
